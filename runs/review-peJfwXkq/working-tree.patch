@@ -1,0 +1,257 @@
+diff --git a/configs/neox_arguments.md b/configs/neox_arguments.md
+index b5f921f..34e7907 100644
+--- a/configs/neox_arguments.md
++++ b/configs/neox_arguments.md
+@@ -894,7 +894,7 @@ Model Arguments
+     layers, so the training loss, evaluation and generation all see the scaled
+     logits. Like HF, it scales the output layer's result, including any
+     output-layer bias. It composes with the mup and completep output multiplier,
+-    which scales the output layer's input instead. The value must be positive.
++    which scales the output layer's input instead. The value must be finite and positive.
+     Cohere models multiply by their HF config's logit_scale (0.0625 for
+     Command R). Granite models divide by their HF config's logits_scaling, so
+     set this to 1 / logits_scaling (0.0625 for Granite 3.3 8B).
+diff --git a/megatron/checkpointing.py b/megatron/checkpointing.py
+index 177627c..ae0f42c 100644
+--- a/megatron/checkpointing.py
++++ b/megatron/checkpointing.py
+@@ -79,10 +79,11 @@ def check_checkpoint_args(neox_args, checkpoint_args):
+     assert isinstance(checkpoint_args, dict), "args stored in checkpoint is a dict"
+     for checkpoint_arg_name, checkpoint_arg_value in checkpoint_args.items():
+         args_value = getattr(neox_args, checkpoint_arg_name)
+-        error_message = "{} value from checkpoint ({}) is not equal to the currently set argument value ({}).".format(
+-            checkpoint_arg_name, checkpoint_arg_value, args_value
+-        )
+-        assert checkpoint_arg_value == args_value, error_message
++        if checkpoint_arg_value != args_value:
++            raise AssertionError(
++                f"{checkpoint_arg_name} value from checkpoint ({checkpoint_arg_value}) "
++                f"is not equal to the currently set argument value ({args_value})."
++            )
+ 
+ 
+ def do_forward_pass(neox_args, model, inference=False):
+@@ -211,6 +212,7 @@ def save_ds_checkpoint(iteration, model, neox_args):
+             "num_attention_heads": neox_args.num_attention_heads,
+             "residual_stream_multiplier": neox_args.residual_stream_multiplier,
+             "residual_branch_multiplier": neox_args.residual_branch_multiplier,
++            "output_logit_scale": neox_args.output_logit_scale,
+             "max_position_embeddings": neox_args.max_position_embeddings,
+             "make_vocab_size_divisible_by": neox_args.make_vocab_size_divisible_by,
+             "padded_vocab_size": neox_args.padded_vocab_size,
+diff --git a/megatron/neox_arguments/arguments.py b/megatron/neox_arguments/arguments.py
+index f6ccd1e..a72681b 100644
+--- a/megatron/neox_arguments/arguments.py
++++ b/megatron/neox_arguments/arguments.py
+@@ -18,6 +18,7 @@ from pathlib import Path
+ import yaml
+ import json
+ import logging
++import math
+ import copy
+ import torch
+ import argparse
+@@ -1872,11 +1873,11 @@ class NeoXArgs(*BASE_CLASSES):
+                 raise ValueError(error_message)
+                 return False
+ 
+-        if self.output_logit_scale <= 0:
++        if not math.isfinite(self.output_logit_scale) or self.output_logit_scale <= 0:
+             error_message = (
+                 f"{FAIL}"
+                 + self.__class__.__name__
+-                + f".validate_values() output_logit_scale must be greater than 0, got {self.output_logit_scale}."
++                + f".validate_values() output_logit_scale must be finite and greater than 0, got {self.output_logit_scale}."
+             )
+             logging.error(error_message)
+             raise ValueError(error_message)
+diff --git a/megatron/neox_arguments/neox_args.py b/megatron/neox_arguments/neox_args.py
+index 780c9ba..aafa299 100644
+--- a/megatron/neox_arguments/neox_args.py
++++ b/megatron/neox_arguments/neox_args.py
+@@ -669,7 +669,7 @@ class NeoXArgsModel(NeoXArgsTemplate):
+     layers, so the training loss, evaluation and generation all see the scaled
+     logits. Like HF, it scales the output layer's result, including any
+     output-layer bias. It composes with the mup and completep output multiplier,
+-    which scales the output layer's input instead. The value must be positive.
++    which scales the output layer's input instead. The value must be finite and positive.
+     Cohere models multiply by their HF config's logit_scale (0.0625 for
+     Command R). Granite models divide by their HF config's logits_scaling, so
+     set this to 1 / logits_scaling (0.0625 for Granite 3.3 8B).
+diff --git a/tests/unit/test_output_logit_scale.py b/tests/unit/test_output_logit_scale.py
+index ff4abcf..9ca20c4 100644
+--- a/tests/unit/test_output_logit_scale.py
++++ b/tests/unit/test_output_logit_scale.py
+@@ -16,11 +16,13 @@ import os
+ import socket
+ from copy import deepcopy
+ from time import monotonic
++from unittest.mock import Mock
+ 
+ import pytest
+ import torch
+ import torch.multiprocessing as mp
+ 
++from megatron.checkpointing import check_checkpoint_args, save_ds_checkpoint
+ from megatron.model.parameterization import output_multiplier
+ from megatron.model.transformer import scale_output_logits
+ from megatron.neox_arguments import NeoXArgs
+@@ -66,9 +68,13 @@ def test_output_logit_scale_defaults_to_one():
+     assert _make_neox_args().output_logit_scale == 1.0
+ 
+ 
+-@pytest.mark.parametrize("scale", [0.0, -0.0625])
+-def test_non_positive_scale_is_rejected(scale):
+-    with pytest.raises(ValueError, match="output_logit_scale must be greater"):
++@pytest.mark.parametrize(
++    "scale", [0.0, -0.0625, float("nan"), float("inf"), -float("inf")]
++)
++def test_invalid_scale_is_rejected(scale):
++    with pytest.raises(
++        ValueError, match="output_logit_scale must be finite and greater than 0"
++    ):
+         _make_neox_args(output_logit_scale=scale)
+ 
+ 
+@@ -86,6 +92,23 @@ def test_positive_scale_is_accepted(scale):
+     assert _make_neox_args(output_logit_scale=scale).output_logit_scale == scale
+ 
+ 
++def test_checkpoint_validates_output_logit_scale(monkeypatch):
++    args = _make_neox_args(output_logit_scale=SCALE, no_save_rng=True)
++    model = Mock()
++    monkeypatch.setattr(torch.distributed, "get_rank", lambda: 0)
++    save_ds_checkpoint(1, model, args)
++    saved_args = model.save_checkpoint.call_args.kwargs["client_state"]["args"]
++    assert saved_args["output_logit_scale"] == SCALE
++    check_checkpoint_args(args, saved_args)
++
++    default_args = _make_neox_args()
++    with pytest.raises(AssertionError, match="output_logit_scale"):
++        check_checkpoint_args(default_args, saved_args)
++
++    del saved_args["output_logit_scale"]  # Older checkpoints omit this field.
++    check_checkpoint_args(default_args, saved_args)
++
++
+ def test_unit_scale_returns_logits_unchanged():
+     logits = torch.randn(2, 3, 5)
+     assert scale_output_logits(logits, 1.0) is logits
+@@ -109,17 +132,48 @@ def test_scale_stays_out_of_output_multiplier(parameterization):
+     assert output_multiplier(scaled) == output_multiplier(default)
+ 
+ 
+-def test_hf_export_refuses_scaled_logits(tmp_path):
++@pytest.mark.parametrize("scale", [0.0625, float("nan"), float("inf"), -float("inf")])
++def test_hf_export_refuses_scaled_logits(tmp_path, scale):
+     pytest.importorskip("transformers")
+     from tools.ckpts import convert_neox_to_hf
+ 
+-    config = {"norm": "layernorm", "output-logit-scale": 0.0625}
+-    with pytest.raises(NotImplementedError, match="output_logit_scale"):
++    config = {"norm": "layernorm", "output-logit-scale": scale}
++    with pytest.raises(NotImplementedError, match="config sets output_logit_scale"):
+         convert_neox_to_hf.convert(
+             str(tmp_path / "ckpt"), config, str(tmp_path / "hf"), sequential=False
+         )
+ 
+ 
++@pytest.mark.parametrize("architecture", ["neox", "llama", "mistral"])
++@pytest.mark.parametrize("scale", [0.25, float("nan"), float("inf"), -float("inf")])
++def test_hf_export_checks_checkpoint_scale(tmp_path, architecture, scale):
++    pytest.importorskip("transformers")
++    from tools.ckpts import convert_neox_to_hf
++
++    config = _config(
++        norm="layernorm" if architecture == "neox" else "rmsnorm",
++        use_bias_in_attn_linear="none",
++        tokenizer_type="CharLevelTokenizer",
++        model_parallel_size=2,
++        output_logit_scale=1.0,
++    )
++    # An explicit unit scale in the YAML or the first shard cannot override the second shard.
++    torch.save(
++        {"args": {"output_logit_scale": 1.0}}, tmp_path / "mp_rank_00_model_states.pt"
++    )
++    torch.save(
++        {"args": {"output_logit_scale": scale}},
++        tmp_path / "mp_rank_01_model_states.pt",
++        _use_new_zipfile_serialization=False,
++    )
++    with pytest.raises(
++        NotImplementedError, match="mp_rank_01.*sets output_logit_scale"
++    ):
++        convert_neox_to_hf.convert(
++            tmp_path, config, tmp_path / "hf", architecture=architecture
++        )
++
++
+ def _readout(
+     topology, tp, no_weight_tying, parameterization, output_logit_scale, bias=False
+ ):
+diff --git a/tools/ckpts/convert_neox_to_hf.py b/tools/ckpts/convert_neox_to_hf.py
+index ab1d8f2..76f231f 100644
+--- a/tools/ckpts/convert_neox_to_hf.py
++++ b/tools/ckpts/convert_neox_to_hf.py
+@@ -14,6 +14,8 @@
+ 
+ import os
+ import sys
++import zipfile
++from pathlib import Path
+ 
+ import yaml
+ import argparse
+@@ -281,11 +283,21 @@ def get_key(loaded_config, key, default=None):
+             return default
+ 
+ 
++def _check_output_logit_scale(settings, source):
++    scale = get_key(settings, "output_logit_scale", 1.0)
++    if scale != 1.0:
++        raise NotImplementedError(
++            f"{source} sets output_logit_scale={scale!r}. "
++            "Hugging Face export requires output_logit_scale=1.0."
++        )
++
++
+ def create_config(neox_config, architecture="neox", is_rm=False, pad_token_id=-1):
+     """take in a loaded yaml from NeoX and assign relevant values to HF config.
+     Returns: GPTNeoXConfig() object
+     """
+ 
++    _check_output_logit_scale(neox_config, "The config")
+     if get_key(neox_config, "rotary_proportional", False):
+         raise NotImplementedError(
+             "Hugging Face export does not support rotary_proportional. "
+@@ -575,18 +587,22 @@ def convert(
+             " implement it."
+         )
+ 
+-    output_logit_scale = get_key(loaded_config, "output_logit_scale", 1.0)
+-    if output_logit_scale != 1.0:
+-        raise NotImplementedError(
+-            f"ERROR: Provided config sets output_logit_scale to {output_logit_scale}, but none of the"
+-            " Huggingface architectures this script exports to scale the output logits, so the"
+-            " exported model would not match the NeoX model."
+-        )
+-
+     hf_config = create_config(
+         loaded_config, architecture=architecture, is_rm=is_rm, pad_token_id=pad_token_id
+     )
+ 
++    # Both layouts store the fixed model arguments in the rank files. Older
++    # layer-only checkpoints rely on the supplied config.
++    for rank_file in Path(input_checkpoint_path).glob("mp_rank_*_model_states.pt"):
++        saved_args = torch.load(
++            rank_file,
++            map_location="meta",
++            mmap=zipfile.is_zipfile(rank_file),
++            weights_only=False,
++        ).get("args")
++        if saved_args is not None:
++            _check_output_logit_scale(saved_args, rank_file.name)
++
+     if not is_rm:
+         hf_model = AutoModelForCausalLM.from_config(hf_config)
+     else:

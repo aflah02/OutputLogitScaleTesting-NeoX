@@ -1,0 +1,61 @@
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-8.0.0, pluggy-1.4.0 -- /usr/bin/python
+hypothesis profile 'default' -> database=InMemoryExampleDatabase({})
+rootdir: /checkout
+configfile: tests/pytest.ini
+plugins: shard-0.1.2, hypothesis-5.35.1, flakefinder-1.1.0, xdist-3.5.0, rerunfailures-13.0, xdoctest-1.0.2
+collecting ... /usr/local/lib/python3.10/dist-packages/hypothesis/database.py:57: HypothesisWarning: The database setting is not configured, and the default location is unusable - falling back to an in-memory database for this session.  path='/checkout/.hypothesis/examples'
+  warnings.warn(
+collected 34 items
+Running 34 items in this shard: tests/unit/test_output_logit_scale.py::test_output_logit_scale_defaults_to_one, tests/unit/test_output_logit_scale.py::test_non_positive_scale_is_rejected[0.0], tests/unit/test_output_logit_scale.py::test_non_positive_scale_is_rejected[-0.0625], tests/unit/test_output_logit_scale.py::test_reward_model_head_is_rejected, tests/unit/test_output_logit_scale.py::test_reward_model_head_accepts_default_scale, tests/unit/test_output_logit_scale.py::test_positive_scale_is_accepted[0.0625], tests/unit/test_output_logit_scale.py::test_positive_scale_is_accepted[0.125], tests/unit/test_output_logit_scale.py::test_positive_scale_is_accepted[0.8333333333333334], tests/unit/test_output_logit_scale.py::test_positive_scale_is_accepted[2], tests/unit/test_output_logit_scale.py::test_checkpoint_validates_output_logit_scale, tests/unit/test_output_logit_scale.py::test_unit_scale_returns_logits_unchanged, tests/unit/test_output_logit_scale.py::test_scale_multiplies_logits, tests/unit/test_output_logit_scale.py::test_scale_stays_out_of_output_multiplier[sp], tests/unit/test_output_logit_scale.py::test_scale_stays_out_of_output_multiplier[mup], tests/unit/test_output_logit_scale.py::test_hf_export_refuses_scaled_logits, tests/unit/test_output_logit_scale.py::test_logits_equal_scaled_readout[tp1-untied_output_layer], tests/unit/test_output_logit_scale.py::test_logits_equal_scaled_readout[tp1-tied_embeddings], tests/unit/test_output_logit_scale.py::test_logits_equal_scaled_readout[tp2-untied_output_layer], tests/unit/test_output_logit_scale.py::test_logits_equal_scaled_readout[tp2-tied_embeddings], tests/unit/test_residual_multipliers.py::test_layer_scales_skip_and_branch[default-sequential], tests/unit/test_residual_multipliers.py::test_layer_scales_skip_and_branch[default-gpt_j], tests/unit/test_residual_multipliers.py::test_layer_scales_skip_and_branch[default-sequential-no-bias], tests/unit/test_residual_multipliers.py::test_layer_scales_skip_and_branch[default-gpt_j-no-bias], tests/unit/test_residual_multipliers.py::test_layer_scales_skip_and_branch[scaled-sequential], tests/unit/test_residual_multipliers.py::test_layer_scales_skip_and_branch[scaled-gpt_j], tests/unit/test_residual_multipliers.py::test_layer_scales_skip_and_branch[scaled-sequential-no-bias], tests/unit/test_residual_multipliers.py::test_layer_scales_skip_and_branch[scaled-gpt_j-no-bias], tests/unit/test_residual_multipliers.py::test_completep_layer_matches_mup_with_folded_multiplier, tests/unit/test_residual_multipliers.py::test_layer_matches_hf_granite_decoder_layer, tests/unit/test_convert_neox_to_hf_pipeline.py::test_convert_pipeline_checkpoint[1], tests/unit/test_convert_neox_to_hf_pipeline.py::test_convert_pipeline_checkpoint[2], tests/unit/test_v_norm.py::test_checkpoint_checks_effective_attention_norm[v_norm], tests/unit/test_v_norm.py::test_checkpoint_checks_effective_attention_norm[qk_norm], tests/unit/test_v_norm.py::test_checkpoint_checks_learned_qk_norm_sharing
+
+tests/unit/test_output_logit_scale.py::test_output_logit_scale_defaults_to_one PASSED [  2%]
+tests/unit/test_output_logit_scale.py::test_non_positive_scale_is_rejected[0.0] PASSED [  5%]
+tests/unit/test_output_logit_scale.py::test_non_positive_scale_is_rejected[-0.0625] PASSED [  8%]
+tests/unit/test_output_logit_scale.py::test_reward_model_head_is_rejected PASSED [ 11%]
+tests/unit/test_output_logit_scale.py::test_reward_model_head_accepts_default_scale PASSED [ 14%]
+tests/unit/test_output_logit_scale.py::test_positive_scale_is_accepted[0.0625] PASSED [ 17%]
+tests/unit/test_output_logit_scale.py::test_positive_scale_is_accepted[0.125] PASSED [ 20%]
+tests/unit/test_output_logit_scale.py::test_positive_scale_is_accepted[0.8333333333333334] PASSED [ 23%]
+tests/unit/test_output_logit_scale.py::test_positive_scale_is_accepted[2] PASSED [ 26%]
+tests/unit/test_output_logit_scale.py::test_checkpoint_validates_output_logit_scale PASSED [ 29%]
+tests/unit/test_output_logit_scale.py::test_unit_scale_returns_logits_unchanged PASSED [ 32%]
+tests/unit/test_output_logit_scale.py::test_scale_multiplies_logits PASSED [ 35%]
+tests/unit/test_output_logit_scale.py::test_scale_stays_out_of_output_multiplier[sp] PASSED [ 38%]
+tests/unit/test_output_logit_scale.py::test_scale_stays_out_of_output_multiplier[mup] PASSED [ 41%]
+tests/unit/test_output_logit_scale.py::test_hf_export_refuses_scaled_logits PASSED [ 44%]
+tests/unit/test_output_logit_scale.py::test_logits_equal_scaled_readout[tp1-untied_output_layer] PASSED [ 47%]
+tests/unit/test_output_logit_scale.py::test_logits_equal_scaled_readout[tp1-tied_embeddings] PASSED [ 50%]
+tests/unit/test_output_logit_scale.py::test_logits_equal_scaled_readout[tp2-untied_output_layer] PASSED [ 52%]
+tests/unit/test_output_logit_scale.py::test_logits_equal_scaled_readout[tp2-tied_embeddings] PASSED [ 55%]
+tests/unit/test_residual_multipliers.py::test_layer_scales_skip_and_branch[default-sequential] PASSED [ 58%]
+tests/unit/test_residual_multipliers.py::test_layer_scales_skip_and_branch[default-gpt_j] PASSED [ 61%]
+tests/unit/test_residual_multipliers.py::test_layer_scales_skip_and_branch[default-sequential-no-bias] PASSED [ 64%]
+tests/unit/test_residual_multipliers.py::test_layer_scales_skip_and_branch[default-gpt_j-no-bias] PASSED [ 67%]
+tests/unit/test_residual_multipliers.py::test_layer_scales_skip_and_branch[scaled-sequential] PASSED [ 70%]
+tests/unit/test_residual_multipliers.py::test_layer_scales_skip_and_branch[scaled-gpt_j] PASSED [ 73%]
+tests/unit/test_residual_multipliers.py::test_layer_scales_skip_and_branch[scaled-sequential-no-bias] PASSED [ 76%]
+tests/unit/test_residual_multipliers.py::test_layer_scales_skip_and_branch[scaled-gpt_j-no-bias] PASSED [ 79%]
+tests/unit/test_residual_multipliers.py::test_completep_layer_matches_mup_with_folded_multiplier PASSED [ 82%]
+tests/unit/test_residual_multipliers.py::test_layer_matches_hf_granite_decoder_layer PASSED [ 85%]
+tests/unit/test_convert_neox_to_hf_pipeline.py::test_convert_pipeline_checkpoint[1] PASSED [ 88%]
+tests/unit/test_convert_neox_to_hf_pipeline.py::test_convert_pipeline_checkpoint[2] PASSED [ 91%]
+tests/unit/test_v_norm.py::test_checkpoint_checks_effective_attention_norm[v_norm] PASSED [ 94%]
+tests/unit/test_v_norm.py::test_checkpoint_checks_effective_attention_norm[qk_norm] PASSED [ 97%]
+tests/unit/test_v_norm.py::test_checkpoint_checks_learned_qk_norm_sharing PASSED [100%]
+
+=============================== warnings summary ===============================
+<string>:8
+  <string>:8: PytestDeprecationWarning: A private pytest class or function was used.
+
+tests/unit/test_output_logit_scale.py::test_output_logit_scale_defaults_to_one
+  /checkout/tests/conftest.py:43: UserWarning: Running test without verifying torch version, please provide an expected torch version with --torch_ver
+    warnings.warn(
+
+tests/unit/test_output_logit_scale.py::test_output_logit_scale_defaults_to_one
+  /checkout/tests/conftest.py:52: UserWarning: Running test without verifying cuda version, please provide an expected cuda version with --cuda_ver
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+------------------- generated xml file: /results/pytest.xml --------------------
+================== 34 passed, 3 warnings in 75.68s (0:01:15) ===================
